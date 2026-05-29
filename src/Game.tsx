@@ -7,11 +7,13 @@ import Piece from './pieces/piece'
 type GameProps = {
         lobbyId: string;
         socket: WebSocket | null;
+        embed?: boolean;
     }
 
-const Game: React.FC<GameProps> = ({ lobbyId, socket }) => {
+const Game: React.FC<GameProps> = ({ lobbyId, socket, embed = false }) => {
     
     const canvasRef = useRef<null | HTMLCanvasElement>(null)
+    const shellRef = useRef<null | HTMLDivElement>(null)
     const pieceRef = useRef<null | Piece>(null)
     const selectedPosRef = useRef<null | [number, number]>(null)
     const [game, setGame] = useState<null | GameState>(null)
@@ -25,12 +27,25 @@ const Game: React.FC<GameProps> = ({ lobbyId, socket }) => {
             alert("Error: Could not initialize HTML canvas")
             return
         }
-        ctx.fillStyle = "blue"
         const engine = new GameState(canvas, ctx)
-        // engine.update()
         setGame(engine)
 
     }, [])
+
+    useEffect(() => {
+        if (!embed || !game || !shellRef.current) return
+
+        const syncSize = () => {
+            const size = Math.min(window.innerWidth, window.innerHeight)
+            if (size > 0) {
+                game.resize(size)
+            }
+        }
+
+        syncSize()
+        window.addEventListener('resize', syncSize)
+        return () => window.removeEventListener('resize', syncSize)
+    }, [embed, game])
     
     const files = ('abcdefgh').split('')
 
@@ -182,9 +197,9 @@ const Game: React.FC<GameProps> = ({ lobbyId, socket }) => {
 
 
     return (
-        <div>
+        <div ref={shellRef} className={embed ? 'game-shell' : undefined}>
 
-            <canvas ref={canvasRef} style={{ background: "white" }} />
+            <canvas ref={canvasRef} style={embed ? undefined : { background: "white" }} />
 
         </div>
     )

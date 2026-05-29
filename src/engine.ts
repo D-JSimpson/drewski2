@@ -22,24 +22,35 @@ class GameState {
     ctx:CanvasRenderingContext2D
     x:number = 0
     y:number = 0
-    board:Board
+    board!: Board
     socket: WebSocket | null = null
 
     constructor(canvas:HTMLCanvasElement, ctx:CanvasRenderingContext2D, spriteMapUrl = "/sprites.png") {
         this.spriteMapUrl = spriteMapUrl
         this.canvas = canvas
-        this.canvas.height= 720
-        this.canvas.width = 720
         this.ctx = ctx
+        this.resize(Math.min(window.innerWidth, window.innerHeight) || 512)
         
-        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height)
         this.spriteEl = new Image()
 
-        this.board = new Board(this.canvas.width);
         this.spriteEl.src = this.spriteMapUrl
         this.spriteEl.onload = () => {
             this.board.initPieces(this.spriteEl);
             this.startRenderLoop();
+        }
+    }
+
+    resize(size: number): void {
+        const px = Math.max(64, Math.floor(size))
+        if (this.canvas.width === px && this.canvas.height === px && this.board?.squareSize === px / 8) {
+            return
+        }
+        this.canvas.width = px
+        this.canvas.height = px
+        if (!this.board) {
+            this.board = new Board(px)
+        } else {
+            this.board.resize(px)
         }
     }
 

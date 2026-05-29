@@ -99,6 +99,22 @@ export class ChessBoard{
             console.warn(`No piece at position (${fromI}, ${fromJ}) to move.`); }
     }
 
+    resize(canvasWidth: number): void {
+        this.squareSize = canvasWidth / 8;
+        for (let j = 0; j < 8; j++) {
+            for (let i = 0; i < 8; i++) {
+                const piece = this.board[j][i];
+                if (!piece || piece.isDragging) {
+                    continue;
+                }
+                piece.pieceSize = this.squareSize * 0.95;
+                piece.offset = (this.squareSize - piece.pieceSize) / 2;
+                piece.dx = i * this.squareSize + piece.offset;
+                piece.dy = j * this.squareSize + piece.offset;
+            }
+        }
+    }
+
     
 }
 

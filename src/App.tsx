@@ -6,10 +6,12 @@ import './App.css'
 import Game from './Game'
 import { useState, useEffect, useRef } from 'react'
 
+const embed = new URLSearchParams(window.location.search).get('embed') === '1'
+
 function App() {
  
   const[lobbyID, setLobbyID] = useState<string>('');;
-  const [serverMessages, setServerMessages] = useState<string[]>([]);
+  const [serverMessages] = useState<string[]>([]);
   const [isConnected, setIsConnected] = useState<boolean>(false);
 
   const socketRef = useRef<WebSocket | null>(null);
@@ -21,6 +23,9 @@ function App() {
     socket.onopen = () => {
       setIsConnected(true);
       console.log("Connected to server");
+      if (embed) {
+        socket.send(JSON.stringify({ lobby_id: "", type: "lobby_request", data: null }));
+      }
   }
   socket.onmessage = (e) => {
     console.log(e.data);
@@ -46,8 +51,17 @@ function App() {
     socketRef.current?.send(JSON.stringify({ lobby_id: "", type: "lobby_request", data: null }));
   };
   
-  
-
+  if (embed) {
+    return (
+      <div className="embed-shell">
+        {!lobbyID ? (
+          <div className="embed-status">{isConnected ? 'Starting game…' : 'Connecting…'}</div>
+        ) : (
+          <Game lobbyId={lobbyID} socket={socketRef.current} embed />
+        )}
+      </div>
+    )
+  }
 
   return (
     <div style={{ padding: '20px', fontFamily: 'sans-serif' }}>
