@@ -26,11 +26,16 @@ class GameState {
     board!: Board
     socket: WebSocket | null = null
 
-    constructor(canvas:HTMLCanvasElement, ctx:CanvasRenderingContext2D, spriteMapUrl = "/sprites.png") {
+    constructor(
+        canvas: HTMLCanvasElement,
+        ctx: CanvasRenderingContext2D,
+        options: { embed?: boolean; spriteMapUrl?: string } = {},
+    ) {
+        const { embed = false, spriteMapUrl = "/sprites.png" } = options
         this.spriteMapUrl = spriteMapUrl
         this.canvas = canvas
         this.ctx = ctx
-        this.resize(readEmbedViewportSize(canvas.parentElement))
+        this.resize(embed ? readEmbedViewportSize() : 720, embed)
         
         this.spriteEl = new Image()
 
@@ -41,18 +46,30 @@ class GameState {
         }
     }
 
-    resize(size: number): void {
+    resize(size: number, embed = false): void {
         const px = Math.max(64, Math.floor(size))
         if (this.canvas.width === px && this.canvas.height === px && this.board?.squareSize === px / 8) {
+            if (embed) {
+                this.canvas.style.width = `${px}px`
+                this.canvas.style.height = `${px}px`
+            }
             return
         }
         this.canvas.width = px
         this.canvas.height = px
+        if (embed) {
+            this.canvas.style.width = `${px}px`
+            this.canvas.style.height = `${px}px`
+        } else {
+            this.canvas.style.width = ""
+            this.canvas.style.height = ""
+        }
         if (!this.board) {
             this.board = new Board(px)
         } else {
             this.board.resize(px)
         }
+        this.update()
     }
 
     attachSocket(socket: WebSocket): void {

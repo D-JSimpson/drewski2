@@ -28,29 +28,24 @@ const Game: React.FC<GameProps> = ({ lobbyId, socket, embed = false }) => {
             alert("Error: Could not initialize HTML canvas")
             return
         }
-        const engine = new GameState(canvas, ctx)
+        const engine = new GameState(canvas, ctx, { embed })
         setGame(engine)
 
-    }, [])
+    }, [embed])
 
     useEffect(() => {
         if (!embed || !game) return
 
         const syncSize = () => {
-            const size = readEmbedViewportSize(shellRef.current)
-            game.resize(size)
+            game.resize(readEmbedViewportSize(), true)
         }
 
         syncSize()
         const observer = new ResizeObserver(syncSize)
         observer.observe(document.documentElement)
-        if (shellRef.current) {
-            observer.observe(shellRef.current)
-        }
 
         // MCEF browser.resize() from Java does not fire window "resize"
         const interval = window.setInterval(syncSize, 250)
-        window.setTimeout(() => window.clearInterval(interval), 5000)
 
         return () => {
             observer.disconnect()
@@ -100,14 +95,14 @@ const Game: React.FC<GameProps> = ({ lobbyId, socket, embed = false }) => {
             socket?.send(JSON.stringify({ lobby_id: lobbyId, type: "piece_move", data: moveData }));
         };
 
-        const handleUp = (e: PointerEvent) => {
-            
+        const localPos = (clientX: number, clientY: number) => {
             const rect = canvasEl.getBoundingClientRect()
+            return [clientX - rect.left, clientY - rect.top] as const
+        }
+
+        const handleUp = (clientX: number, clientY: number) => {
             console.log(game.board.board)
-            /*console.log("ptrUp", e?.clientX - rect.left
-                , e?.clientY - rect.top
-            )*/
-            let [column, row] = pxToMatrixPos(e?.clientX - rect.left, e?.clientY - rect.top, game)
+            let [column, row] = pxToMatrixPos(...localPos(clientX, clientY), game)
             
             console.log(matrixPosToChessNote(column, row))
             pieceRef.current?.setDestPosition(column, row, game.board.squareSize)
@@ -144,29 +139,15 @@ const Game: React.FC<GameProps> = ({ lobbyId, socket, embed = false }) => {
             selectedPosRef.current = null
             
             game.update()
-            
-            
-            canvasEl.removeEventListener("pointermove", handleMove)
         }
-        const handleMove = (e: PointerEvent) => {
-            /*console.log("ptrMove", e?.clientX - rect.left
-                , e?.clientY - rect.top
-            )*/
-            const rect = canvasEl.getBoundingClientRect()
-
-            const mouseX = e.clientX - rect.left;
-            const mouseY = e.clientY - rect.top;
+        const handleMove = (clientX: number, clientY: number) => {
+            const [mouseX, mouseY] = localPos(clientX, clientY)
 
             pieceRef.current?.setMousePosition(mouseX, mouseY);
             game.update();
         }
-        const handleDown = (e: PointerEvent) => {
-            /*console.log("ptrDown", e?.clientX - rect.left
-                , e?.clientY - rect.top
-            )*/
-            
-            const rect = canvasEl.getBoundingClientRect()
-            const [column, row] = pxToMatrixPos(e?.clientX - rect.left, e?.clientY - rect.top, game)
+        const handleDown = (clientX: number, clientY: number) => {
+            const [column, row] = pxToMatrixPos(...localPos(clientX, clientY), game)
             
             pieceRef.current = game.board.board[row][column]
             selectedPosRef.current = [column, row]
@@ -174,7 +155,6 @@ const Game: React.FC<GameProps> = ({ lobbyId, socket, embed = false }) => {
             if (pieceRef.current) {
 
                 const moves = pieceRef.current.getPossibleMoves(game.board.board)
-                //console.log(moves)
 
                 let moveNotes:string[] = []
                 
@@ -184,25 +164,69 @@ const Game: React.FC<GameProps> = ({ lobbyId, socket, embed = false }) => {
                 }
                 console.log( moveNotes )
             }
-            
-            //console.log(matrixPosToChessNote(column, row))
-            canvasEl.addEventListener("pointermove", handleMove)
-            
         }
-        canvasEl.addEventListener("pointerdown", handleDown)
 
-        canvasEl.addEventListener("pointerup", handleUp)     
-        
+        let dragging = false
 
+        const onPointerDown = (e: PointerEvent) => {
+            e.preventDefault()
+            dragging = true
+            handleDown(e.clientX, e.clientY)
+        }
+        const onPointerMove = (e: PointerEvent) => {
+            if (!dragging) return
+            e.preventDefault()
+            handleMove(e.clientX, e.clientY)
+        }
+        const onPointerUp = (e: PointerEvent) => {
+            if (!dragging) return
+            e.preventDefault()
+            dragging = false
+            handleUp(e.clientX, e.clientY)
+        }
+
+        const onMouseDown = (e: MouseEvent) => {
+            e.preventDefault()
+            dragging = true
+            handleDown(e.clientX, e.clientY)
+        }
+        const onMouseMove = (e: MouseEvent) => {
+            if (!dragging) return
+            handleMove(e.clientX, e.clientY)
+        }
+        const onMouseUp = (e: MouseEvent) => {
+            if (!dragging) return
+            dragging = false
+            handleUp(e.clientX, e.clientY)
+        }
+
+        if (embed) {
+            // MCEF injects legacy mouse events, not pointer events
+            canvasEl.addEventListener("mousedown", onMouseDown)
+            window.addEventListener("mousemove", onMouseMove)
+            window.addEventListener("mouseup", onMouseUp)
+        } else {
+            canvasEl.addEventListener("pointerdown", onPointerDown)
+            canvasEl.addEventListener("pointermove", onPointerMove)
+            canvasEl.addEventListener("pointerup", onPointerUp)
+            canvasEl.addEventListener("pointercancel", onPointerUp)
+        }
 
         return (() => {
-            canvasEl.removeEventListener("pointerdown", handleDown)
-            canvasEl.removeEventListener("pointermove", handleMove)
-            canvasEl.removeEventListener("pointerup", handleUp)
+            if (embed) {
+                canvasEl.removeEventListener("mousedown", onMouseDown)
+                window.removeEventListener("mousemove", onMouseMove)
+                window.removeEventListener("mouseup", onMouseUp)
+            } else {
+                canvasEl.removeEventListener("pointerdown", onPointerDown)
+                canvasEl.removeEventListener("pointermove", onPointerMove)
+                canvasEl.removeEventListener("pointerup", onPointerUp)
+                canvasEl.removeEventListener("pointercancel", onPointerUp)
+            }
         })
 
 
-    }, [game])
+    }, [game, socket, lobbyId, embed])
 
 
 
