@@ -69,24 +69,29 @@ html.embed body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #000;
+  background: #fff;
 }
 
 html.embed #root {
   width: 100%;
   height: 100%;
   max-width: none;
-  min-height: 100%;
+  min-height: 0;
   border: none;
   margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 html.embed .embed-shell {
-  width: 100%;
-  height: 100%;
+  width: min(100vw, 100vh);
+  height: min(100vw, 100vh);
   display: flex;
   align-items: stretch;
   justify-content: stretch;
+  overflow: hidden;
 }
 
 html.embed .embed-status {
@@ -99,12 +104,14 @@ html.embed .embed-status {
 html.embed .game-shell {
   width: 100%;
   height: 100%;
+  overflow: hidden;
 }
 
 html.embed .game-shell canvas {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: none;
 }
 
 body {

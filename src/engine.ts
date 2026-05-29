@@ -1,4 +1,5 @@
 import Board from "./pieces/ChessBoard"
+import { readEmbedViewportSize } from "./embedViewport"
 
 type ServerPosition = { i: number; j: number } | { x: number; y: number } | [number, number]
 
@@ -29,7 +30,7 @@ class GameState {
         this.spriteMapUrl = spriteMapUrl
         this.canvas = canvas
         this.ctx = ctx
-        this.resize(Math.min(window.innerWidth, window.innerHeight) || 512)
+        this.resize(readEmbedViewportSize(canvas.parentElement))
         
         this.spriteEl = new Image()
 

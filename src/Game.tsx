@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { useRef, useState } from 'react'
 import GameState from './engine'
 import Piece from './pieces/piece'
+import { readEmbedViewportSize } from './embedViewport'
 
 type GameProps = {
         lobbyId: string;
@@ -33,18 +34,28 @@ const Game: React.FC<GameProps> = ({ lobbyId, socket, embed = false }) => {
     }, [])
 
     useEffect(() => {
-        if (!embed || !game || !shellRef.current) return
+        if (!embed || !game) return
 
         const syncSize = () => {
-            const size = Math.min(window.innerWidth, window.innerHeight)
-            if (size > 0) {
-                game.resize(size)
-            }
+            const size = readEmbedViewportSize(shellRef.current)
+            game.resize(size)
         }
 
         syncSize()
-        window.addEventListener('resize', syncSize)
-        return () => window.removeEventListener('resize', syncSize)
+        const observer = new ResizeObserver(syncSize)
+        observer.observe(document.documentElement)
+        if (shellRef.current) {
+            observer.observe(shellRef.current)
+        }
+
+        // MCEF browser.resize() from Java does not fire window "resize"
+        const interval = window.setInterval(syncSize, 250)
+        window.setTimeout(() => window.clearInterval(interval), 5000)
+
+        return () => {
+            observer.disconnect()
+            window.clearInterval(interval)
+        }
     }, [embed, game])
     
     const files = ('abcdefgh').split('')
